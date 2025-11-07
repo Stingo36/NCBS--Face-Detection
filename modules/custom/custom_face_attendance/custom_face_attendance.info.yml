@@ -1,0 +1,5 @@
+name: 'Custom Face Attendance'
+type: module
+description: 'Face attendance via webcam and CompreFace API.'
+core_version_requirement: ^10 || ^11
+package: 'NCBS'

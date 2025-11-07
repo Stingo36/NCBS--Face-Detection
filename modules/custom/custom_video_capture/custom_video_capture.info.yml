@@ -1,0 +1,7 @@
+name: Custom Video Capture
+type: module
+description: Capture user video during profile creation and extract key frames.
+core_version_requirement: ^10
+package: Custom
+dependencies:
+  - drupal:user

@@ -1,0 +1,20 @@
+uuid: 7cebc4f3-406c-401b-9997-ac6aae923990
+langcode: en
+status: true
+dependencies:
+  theme:
+    - custom_bs5
+_core:
+  default_config_hash: MBqG1B5mr5-fPSCDyTR6z2zVTRxZ10XeS_pAw6C7za4
+id: custom_bs5_local_actions
+theme: custom_bs5
+region: content
+weight: -2
+provider: null
+plugin: local_actions_block
+settings:
+  id: local_actions_block
+  label: 'Primary admin actions'
+  label_display: '0'
+  provider: core
+visibility: {  }

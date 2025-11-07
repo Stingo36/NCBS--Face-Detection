@@ -1,0 +1,7 @@
+custom_face_attendance.camera_page:
+  path: '/face-attendance'
+  defaults:
+    _controller: '\Drupal\custom_face_attendance\Controller\CameraController::cameraPage'
+    _title: 'Face Attendance'
+  requirements:
+    _permission: 'access content'

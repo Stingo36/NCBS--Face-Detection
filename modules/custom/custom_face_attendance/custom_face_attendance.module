@@ -1,0 +1,19 @@
+<?php
+
+use Drupal\Core\Extension\ExtensionPathResolver;
+
+/**
+ * Implements hook_theme().
+ */
+function custom_face_attendance_theme($existing, $type, $theme, $path) {
+  // Use the service to resolve the module path instead of drupal_get_path().
+  $module_path = \Drupal::service('extension.path.resolver')->getPath('module', 'custom_face_attendance');
+
+  return [
+    'custom_face_attendance_camera' => [
+      'render element' => 'elements',
+      'template' => 'custom-face-attendance-camera',
+      'path' => $module_path . '/templates',
+    ],
+  ];
+}

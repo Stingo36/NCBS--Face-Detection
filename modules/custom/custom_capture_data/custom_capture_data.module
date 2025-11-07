@@ -1,0 +1,14 @@
+<?php
+function custom_capture_data_theme() {
+  return [
+    'attendance_dashboard' => [
+      'variables' => [
+        'month' => NULL,
+        'year' => NULL,
+        'days' => [],
+        'data' => [],
+      ],
+      'template' => 'attendance-dashboard',
+    ],
+  ];
+}

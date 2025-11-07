@@ -1,0 +1,20 @@
+custom_capture_data.capture:
+  path: '/api/capture'
+  defaults:
+    _controller: '\Drupal\custom_capture_data\Controller\CaptureController::receive'
+    _title: 'Capture Data Receiver'
+  methods: [POST]
+  requirements:
+    _access: 'TRUE'
+
+
+
+custom_capture_data.attendance:
+  path: '/attendance'
+  defaults:
+    _controller: '\Drupal\custom_capture_data\Controller\AttendanceController::view'
+    _title: 'Monthly Attendance'
+  requirements:
+    _permission: 'access content'
+  options:
+    no_cache: TRUE

@@ -1,0 +1,110 @@
+.attendance-wrapper {
+  padding: 1.5rem;
+  background: #fafafa;
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  font-family: "Inter", "Segoe UI", sans-serif;
+}
+
+.attendance-wrapper h2 {
+  margin-bottom: 1rem;
+  font-weight: 700;
+  color: #222;
+  font-size: 1.3rem;
+  letter-spacing: 0.3px;
+}
+
+.attendance-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 4px rgba(0,0,0,0.05);
+}
+
+/* ---- TABLE ---- */
+.attendance-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 14px;
+  text-align: center;
+}
+
+.attendance-table th,
+.attendance-table td {
+  border: 1px solid #ddd;
+  padding: 10px 8px;
+  min-width: 90px;
+  white-space: nowrap;
+}
+
+/* ---- HEADER ---- */
+.attendance-table th {
+  background: #e8ebff;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-weight: 600;
+  color: #333;
+}
+
+/* ---- FIX USER COLUMN ---- */
+.attendance-table th:first-child,
+.attendance-table td:first-child {
+  position: sticky;
+  left: 0;
+  background: #f1f3ff;
+  z-index: 3;
+  font-weight: 600;
+}
+
+/* ---- BADGES ---- */
+.in-time strong {
+  color: #22c55e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.out-time strong {
+  color: #ef4444;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.in-time span, .out-time span {
+  display: block;
+  font-size: 12px;
+  color: #555;
+}
+
+/* ---- PRESENT BADGE ---- */
+.present-badge {
+  display: inline-block;
+  background: #22c55e;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 8px;
+  margin-top: 4px;
+}
+
+/* ---- EMPTY CELL ---- */
+.day-cell:empty::before {
+  content: "-";
+  color: #999;
+  font-style: italic;
+}
+
+/* Scrollbar */
+.attendance-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.attendance-scroll::-webkit-scrollbar-thumb {
+  background: #bbb;
+  border-radius: 4px;
+}
+.attendance-scroll::-webkit-scrollbar-thumb:hover {
+  background: #888;
+}

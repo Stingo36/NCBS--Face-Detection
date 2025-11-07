@@ -1,0 +1,8 @@
+camera_attendance:
+  version: 1.x
+  js:
+    js/camera_attendance.js: { preprocess: false }
+  dependencies:
+    - core/jquery
+    - core/drupal
+    - core/once

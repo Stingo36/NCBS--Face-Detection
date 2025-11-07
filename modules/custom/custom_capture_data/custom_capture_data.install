@@ -1,0 +1,65 @@
+<?php
+
+/**
+ * Implements hook_install().
+ */
+function custom_capture_data_install() {
+  $schema = \Drupal::database()->schema();
+
+  // 1️⃣ Subjects table
+  if (!$schema->tableExists('subjects')) {
+    $schema->createTable('subjects', [
+      'fields' => [
+        'id' => ['type' => 'serial', 'not null' => TRUE],
+        'name' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE],
+      ],
+      'primary key' => ['id'],
+      'unique keys' => ['name' => ['name']],
+    ]);
+  }
+
+  // 2️⃣ Raw face captures
+  if (!$schema->tableExists('face_captures')) {
+    $schema->createTable('face_captures', [
+      'fields' => [
+        'id' => ['type' => 'serial', 'not null' => TRUE],
+        'subject_id' => ['type' => 'int', 'not null' => TRUE],
+        'event' => ['type' => 'varchar', 'length' => 10, 'not null' => TRUE],
+        // store as varchar (e.g., "2025-10-12 08:21:42")
+        'captured_at' => ['type' => 'varchar', 'length' => 19, 'not null' => TRUE],
+        'similarity' => ['type' => 'float', 'not null' => FALSE],
+      ],
+      'primary key' => ['id'],
+      'indexes' => [
+        'subject_id' => ['subject_id'],
+        'event' => ['event'],
+        'captured_at' => ['captured_at'],
+      ],
+    ]);
+  }
+
+  // 3️⃣ Daily summary table
+  if (!$schema->tableExists('attendance_daily')) {
+    $schema->createTable('attendance_daily', [
+      'fields' => [
+        'id' => ['type' => 'serial', 'not null' => TRUE],
+        'subject_id' => ['type' => 'int', 'not null' => TRUE],
+        // store date as string "YYYY-MM-DD"
+        'date' => ['type' => 'varchar', 'length' => 10, 'not null' => TRUE],
+        'in_time' => ['type' => 'varchar', 'length' => 19, 'not null' => FALSE],
+        'out_time' => ['type' => 'varchar', 'length' => 19, 'not null' => FALSE],
+        'last_similarity' => ['type' => 'float', 'not null' => FALSE],
+      ],
+      'primary key' => ['id'],
+      'unique keys' => [
+        'unique_subject_day' => ['subject_id', 'date'],
+      ],
+      'indexes' => [
+        'subject_id' => ['subject_id'],
+        'date' => ['date'],
+      ],
+    ]);
+  }
+
+  \Drupal::logger('custom_capture_data')->notice('✅ Installed tables: subjects, face_captures, attendance_daily.');
+}

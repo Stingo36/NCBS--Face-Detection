@@ -1,0 +1,11 @@
+attendance_js:
+  js:
+    js/attendance_filter.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
+
+attendance_dashboard:
+  css:
+    theme:
+      css/attendance-dashboard.css: {}

@@ -1,0 +1,74 @@
+<?php
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\Markup;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\File\FileSystemInterface;
+
+/**
+ * Implements hook_form_alter().
+ */
+function custom_video_capture_form_user_register_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  $form['#attached']['library'][] = 'custom_video_capture/video_capture';
+
+  $form['video_capture'] = [
+    '#type' => 'details',
+    '#title' => t('Video Capture'),
+    '#open' => TRUE,
+    'markup' => [
+      '#markup' => Markup::create('
+        <div id="camera-container" style="text-align:center; position:relative;">
+          <video id="camera" width="480" height="360" autoplay playsinline style="border:1px solid #ccc;border-radius:8px;"></video>
+          <canvas id="snapshot" width="480" height="360" style="display:none;"></canvas>
+          <div id="status" style="margin-top:10px;font-weight:bold;color:#0074d9;"></div>
+          <button type="button" id="startVideo" class="button button--primary" style="margin:5px;">Start Capture</button>
+          <button type="button" id="stopVideo" class="button" style="margin:5px;">Stop Capture</button>
+        </div>
+      '),
+    ],
+  ];
+
+  $form['captured_frames'] = [
+    '#type' => 'hidden',
+    '#attributes' => ['id' => 'captured_frames', 'name' => 'captured_frames'],
+  ];
+}
+
+/**
+ * Save all captured frames after user creation.
+ */
+function custom_video_capture_entity_insert(EntityInterface $entity) {
+  if ($entity->getEntityTypeId() !== 'user') {
+    return;
+  }
+
+  $username = $entity->getAccountName();
+  $request = \Drupal::request();
+  $data = $request->request->get('captured_frames');
+  if (empty($data)) {
+    \Drupal::logger('custom_video_capture')->notice('No frames received for @user.', ['@user' => $username]);
+    return;
+  }
+
+  $frames = json_decode($data, TRUE);
+  if (!is_array($frames)) {
+    \Drupal::logger('custom_video_capture')->error('Invalid frame JSON for @user.', ['@user' => $username]);
+    return;
+  }
+
+  $fs = \Drupal::service('file_system');
+  $directory = 'public://VideoCapture/' . $username;
+  $fs->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+
+  $i = 0;
+  foreach ($frames as $frame) {
+    if (strpos($frame, ',') === FALSE) continue;
+    $img = base64_decode(explode(',', $frame)[1]);
+    file_put_contents(sprintf('%s/%s_%04d.jpg', $directory, $username, ++$i), $img);
+  }
+
+  \Drupal::logger('custom_video_capture')->notice('✅ Saved @count frames for @user.', [
+    '@count' => $i,
+    '@user' => $username,
+  ]);
+}

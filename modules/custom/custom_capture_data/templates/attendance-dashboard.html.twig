@@ -1,0 +1,39 @@
+<div class="attendance-wrapper">
+  <h2>Attendance – {{ "now"|date("F Y") }}</h2>
+
+  <div class="attendance-scroll">
+    <table class="attendance-table">
+      <thead>
+        <tr>
+          <th>User</th>
+          {% for d, label in days %}
+            <th>{{ label|raw }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for user, records in data %}
+          <tr>
+            <td class="user-name">{{ user }}</td>
+            {% for d, label in days %}
+            <td class="day-cell">
+              {% if records[d] is empty %}
+                -
+              {% else %}
+                {{ records[d]|raw }}
+                {% if 'IN' in records[d]|striptags %}
+                  <div class="present-badge">Present</div>
+                {% endif %}
+              {% endif %}
+            </td>
+
+            {% endfor %}
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ days|length + 1 }}">No Records Found</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,0 +1,5 @@
+name: 'Custom Capture Data'
+type: module
+description: 'Receives face capture data from Python.'
+core_version_requirement: ^10
+package: custom
