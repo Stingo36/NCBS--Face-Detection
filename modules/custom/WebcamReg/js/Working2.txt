@@ -1,0 +1,254 @@
+(function ($, Drupal, drupalSettings, once) {
+  Drupal.behaviors.webcamBehavior = {
+    attach: function (context) {
+      once('webcamBehavior', '#user-register-form', context).forEach(async function () {
+        // ---------- CONFIG ----------
+        const STEPS = ['front', 'left', 'right', 'up', 'down'];
+        const USE_VOICE = true;
+        const MIRROR_PREVIEW = true;        // keep mirror for user comfort
+        const INVERT_YAW_SIGN = true;       // <- fix inversion: flip yaw sign
+        const REQUIRE_STEADY_MS = 600;      // how long pose must be correct
+
+        // thresholds (tuned for 480x360)
+        const yawThresh = { frontAbs: 12, left: 22, right: 22 };
+        const pitchThresh = { frontAbs: 10, up: 10, down: 12 };
+
+        // --------------------------------
+        const msg = document.getElementById('capture-instructions');
+        const video = document.getElementById('my_camera');
+        const submit = document.querySelector('#edit-submit');
+        const guide = document.getElementById('face-guide');
+
+        // Load face-api.js models (open-source; fetched from GitHub)
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri('https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights'),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri('https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights'),
+        ]);
+
+        // Start camera
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360 } });
+        video.srcObject = stream;
+        if (MIRROR_PREVIEW) video.style.transform = 'scaleX(-1)';
+        await video.play();
+
+        msg.textContent = 'Initializing camera...';
+        await delay(800);
+
+        let stepIdx = 0;
+        let steadySince = 0;
+
+        await runSteps();
+
+        async function runSteps() {
+if (stepIdx >= STEPS.length) {
+  msg.textContent = '✅ All angles captured! You can submit.';
+
+  // Enable Drupal submit button in every possible way
+  if (submit) {
+    // Remove disabled attribute (DOM + HTML)
+    submit.removeAttribute('disabled');
+    submit.disabled = false;
+    $(submit).prop('disabled', false);
+    $(submit).removeAttr('disabled');
+
+    // Remove any .is-disabled classes Drupal themes might add
+    submit.classList.remove('is-disabled');
+  }
+
+  // Also re-enable any other form buttons (backup for custom themes)
+  $('form#user-register-form .form-submit').each(function () {
+    this.removeAttribute('disabled');
+    this.disabled = false;
+    $(this).prop('disabled', false);
+    $(this).removeAttr('disabled');
+    this.classList.remove('is-disabled');
+  });
+
+  // Stop camera
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+  }
+
+  say('All captures done. You may submit.');
+  return;
+}
+
+          const current = STEPS[stepIdx];
+          say(`Please look ${current}`);
+          await countdown(3, `Look ${current.toUpperCase()} in`);
+
+          // wait for correct pose
+          msg.textContent = `Hold ${current.toUpperCase()}...`;
+          steadySince = 0;
+          const ok = await waitForPose(current, 8000);
+
+          if (!ok) {
+            msg.textContent = `❌ Not detected correctly, retrying ${current.toUpperCase()}...`;
+            return runSteps();
+          }
+
+          // capture
+          const data = captureFrame(video, MIRROR_PREVIEW);
+          $(`#webcam_image_data_${current}`).val(data);
+          $(`#preview_${current}`).attr('src', data).show();
+          say(`${current} captured`);
+          stepIdx++;
+          await delay(600);
+          runSteps();
+        }
+
+        // ---------------- pose waiting with yaw+pitch ----------------
+        async function waitForPose(expected, timeoutMs) {
+          const start = Date.now();
+          while (Date.now() - start < timeoutMs) {
+            const det = await faceapi
+              .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+              .withFaceLandmarks(true);
+
+            if (det && det.landmarks) {
+              const { yaw, pitch } = getYawPitch(det.landmarks, INVERT_YAW_SIGN);
+
+              // live debug text
+              msg.textContent = `Target: ${expected.toUpperCase()} | Yaw ${yaw.toFixed(1)}° | Pitch ${pitch.toFixed(1)}°`;
+
+              const good = isPoseMatch(expected, yaw, pitch);
+              guide.style.borderColor = good ? 'lime' : 'orange';
+
+              if (good) {
+                if (!steadySince) steadySince = Date.now();
+                if (Date.now() - steadySince >= REQUIRE_STEADY_MS) return true;
+              } else {
+                steadySince = 0;
+              }
+            } else {
+              guide.style.borderColor = 'red';
+              steadySince = 0;
+            }
+            await delay(120);
+          }
+          return false;
+        }
+
+        function isPoseMatch(expected, yaw, pitch) {
+          switch (expected) {
+            case 'front':
+              return Math.abs(yaw) <= yawThresh.frontAbs && Math.abs(pitch) <= pitchThresh.frontAbs;
+            case 'left':
+              // after sign-fix: LEFT = yaw <= -leftThresh
+              return yaw <= -yawThresh.left;
+            case 'right':
+              // after sign-fix: RIGHT = yaw >= +rightThresh
+              return yaw >= yawThresh.right;
+            case 'up':
+              // pitch negative = look up
+              return pitch <= -pitchThresh.up;
+            case 'down':
+              // pitch positive = look down
+              return pitch >= pitchThresh.down;
+            default:
+              return false;
+          }
+        }
+
+        // -------- yaw & pitch from 68 landmarks (robust + mirrored-fix) --------
+        function getYawPitch(lm, invertYaw) {
+          const leftEye = lm.getLeftEye();
+          const rightEye = lm.getRightEye();
+          const nose = lm.getNose();
+          const mouth = lm.getMouth();
+
+          // horizontal (yaw)
+          const leftX = leftEye[0].x;
+          const rightX = rightEye[3].x;
+          const midX = (leftX + rightX) / 2;
+          const noseX = nose[3].x;
+          const faceWidth = Math.max(1, Math.abs(rightX - leftX));
+          let yaw = ((noseX - midX) / faceWidth) * 100;
+          // Flip sign to correct LEFT/RIGHT inversion (as requested)
+          if (invertYaw) yaw = -yaw;
+
+          // vertical (pitch)
+          // use eye center vs mouth center vs nose tip
+          const eyeY = (avgY(leftEye) + avgY(rightEye)) / 2;
+          const mouthY = avgY(mouth);
+          const faceH = Math.max(1, Math.abs(mouthY - eyeY));
+          const noseY = nose[3].y;
+          // when looking UP, noseY goes up relative to eye/mouth center -> negative pitch
+          const midY = (eyeY + mouthY) / 2;
+          const pitch = ((noseY - midY) / faceH) * 100;
+
+          return { yaw, pitch };
+        }
+
+        function avgY(points) {
+          let s = 0;
+          for (let p of points) s += p.y;
+          return s / points.length;
+        }
+
+        // ---------------- utils ----------------
+        function captureFrame(video, mirror) {
+          const c = document.createElement('canvas');
+          c.width = video.videoWidth;
+          c.height = video.videoHeight;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          if (mirror) {
+            ctx.scale(-1, 1);
+            ctx.drawImage(video, -c.width, 0, c.width, c.height);
+          } else {
+            ctx.drawImage(video, 0, 0, c.width, c.height);
+          }
+          return c.toDataURL('image/jpeg', 0.9);
+        }
+
+        async function countdown(n, label) {
+          for (let i = n; i > 0; i--) {
+            msg.textContent = `${label} ${i}...`;
+            await delay(1000);
+          }
+        }
+
+        // function say(text) {
+        //   if (!USE_VOICE || !window.speechSynthesis) return;
+        //   const u = new SpeechSynthesisUtterance(text);
+        //   u.lang = 'en-US';
+        //   window.speechSynthesis.speak(u);
+        // }
+
+
+function say(text) {
+  if (!USE_VOICE || !window.speechSynthesis) return;
+
+  const speak = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP';
+
+    const voices = window.speechSynthesis.getVoices();
+    const jpVoice = voices.find(v => v.lang === 'ja-JP' || v.name.toLowerCase().includes('japanese'));
+
+    if (jpVoice) {
+      u.voice = jpVoice;
+      console.log(`🎌 Using Japanese voice: ${jpVoice.name}`);
+    } else {
+      console.warn('⚠️ No Japanese voice found, falling back to default');
+    }
+
+    u.rate = 0.9;
+    u.pitch = 1.1;
+    window.speechSynthesis.speak(u);
+  };
+
+  // Wait for voices to be ready if not yet loaded
+  if (window.speechSynthesis.getVoices().length === 0) {
+    window.speechSynthesis.onvoiceschanged = () => speak();
+  } else {
+    speak();
+  }
+}
+
+        
+        function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+      });
+    },
+  };
+})(jQuery, Drupal, drupalSettings, once);

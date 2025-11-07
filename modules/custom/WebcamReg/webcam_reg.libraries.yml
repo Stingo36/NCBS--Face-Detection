@@ -1,0 +1,13 @@
+webcam:
+  version: 1.x
+  js:
+    # Preload Mediapipe classes into window via a module tag
+    # js/mediapipe-preload.js: { weight: -10 }
+    https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js: { type: external }
+    # Your main behavior (classic script)
+    js/webcam.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
+    - core/drupalSettings
+    - core/once

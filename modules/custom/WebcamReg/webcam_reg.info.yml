@@ -1,0 +1,12 @@
+name:  'WebcamReg'
+type: module
+description: 'Provides webcam integration to capture images directly from the browser and attach them to content or user profiles.'
+core_version_requirement: ^10
+package: Custom
+dependencies:
+  - drupal:node
+  - drupal:user
+  - drupal:token
+  - drupal:views  
+  - drupal:file
+version: 1.0

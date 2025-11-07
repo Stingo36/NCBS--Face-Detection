@@ -1,0 +1,17 @@
+{
+  "records": [
+    {
+      "_date": "07-11-2025",
+      "user_records": {
+        "rnandini": {
+          "inTime": "13:14:04",
+          "outTime": null
+        },
+        "swethap": {
+          "inTime": "13:14:13",
+          "outTime": "13:14:14"
+        }
+      }
+    }
+  ]
+}

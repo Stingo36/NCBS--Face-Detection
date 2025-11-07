@@ -1,0 +1,8 @@
+webcam_reg.save_image:
+  path: '/webcam/save-image'
+  defaults:
+    _controller: '\Drupal\webcam_reg\Controller\WebcamController::saveImage'
+    _title: 'Save Image'
+  requirements:
+    _permission: 'authenticated'
+

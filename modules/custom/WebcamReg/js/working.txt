@@ -1,0 +1,104 @@
+/**
+ * Webcam Integration on Drupal Registration Form
+ * Forces immediate camera permission popup (even for admin users).
+ */
+
+(function ($, Drupal, drupalSettings, once) {
+  Drupal.behaviors.webcamBehavior = {
+    attach: function (context) {
+      once('webcamBehavior', '#user-register-form', context).forEach(function (formEl) {
+        console.log('[webcamBehavior] Behavior attached ✅');
+
+        const videoElement = document.getElementById('my_camera');
+        const captureButton = document.getElementById('capture');
+
+        if (!videoElement) {
+          console.warn('[webcamBehavior] ⚠️ No video element found in DOM.');
+          return;
+        }
+
+        const constraints = { video: { width: 320, height: 240 } };
+        let stream = null;
+
+        /**
+         * Start the webcam and request permission.
+         */
+        function startCamera() {
+          console.log('[webcamBehavior] Requesting camera access...');
+          navigator.mediaDevices
+            .getUserMedia(constraints)
+            .then((mediaStream) => {
+              console.log('[webcamBehavior] ✅ Camera access granted');
+              stream = mediaStream;
+              videoElement.srcObject = stream;
+              videoElement.play();
+            })
+            .catch((error) => {
+              console.error('[webcamBehavior] ❌ Camera access error:', error);
+              alert('Unable to access the camera. Please allow permission.');
+            });
+        }
+
+        /**
+         * Immediately trigger permission request once DOM is ready.
+         */
+        requestAnimationFrame(() => {
+          console.log('[webcamBehavior] Triggering immediate camera permission request...');
+          // Optional: skip re-asking if already granted
+          navigator.permissions
+            .query({ name: 'camera' })
+            .then((perm) => {
+              console.log('[webcamBehavior] Permission state:', perm.state);
+              if (perm.state === 'granted' || perm.state === 'prompt') {
+                startCamera();
+              } else {
+                console.warn('[webcamBehavior] Camera permission denied previously.');
+              }
+            })
+            .catch(() => startCamera());
+        });
+
+        /**
+         * Capture button handler — takes a snapshot.
+         */
+        if (captureButton) {
+          once('webcamCapture', '#capture', context).forEach(function (btn) {
+            $(btn).on('click', function (e) {
+              e.preventDefault();
+
+              if (!stream) {
+                console.warn('[webcamBehavior] No active stream — re-requesting camera...');
+                startCamera();
+                return;
+              }
+
+              const canvas = document.createElement('canvas');
+              canvas.width = videoElement.videoWidth;
+              canvas.height = videoElement.videoHeight;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+
+              const dataUri = canvas.toDataURL('image/jpeg', 0.9);
+              $('#webcam_image_data').val(dataUri);
+              $('#result img').attr('src', dataUri).show();
+
+              console.log('[webcamBehavior] 📸 Snapshot captured successfully');
+            });
+          });
+        }
+
+        /**
+         * Cleanup on page unload.
+         */
+        once('webcamCleanup', window).forEach(function () {
+          $(window).on('beforeunload', function () {
+            if (stream) {
+              console.log('[webcamBehavior] 🧹 Stopping webcam stream...');
+              stream.getTracks().forEach((t) => t.stop());
+            }
+          });
+        });
+      });
+    },
+  };
+})(jQuery, Drupal, drupalSettings, once);

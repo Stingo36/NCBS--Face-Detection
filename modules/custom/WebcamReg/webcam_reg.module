@@ -1,0 +1,224 @@
+<?php
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\File\FileSystemInterface;
+use Drupal\user\Entity\User;
+use Drupal\file\Entity\File;
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ * Adds webcam capture UI, hidden fields, and responsive layout.
+ */
+function webcam_reg_form_user_register_form_alter(&$form, FormStateInterface $form_state) {
+  $form['#attached']['library'][] = 'webcam_reg/webcam';
+
+  // Webcam capture container.
+  $form['webcam_container'] = [
+    '#type' => 'container',
+    '#attributes' => ['id' => 'webcam-container'],
+    'camera' => [
+      '#type' => 'inline_template',
+      '#template' => '
+        <style>
+          #webcam-container {
+            display:flex; justify-content:center; align-items:center; flex-direction:column;
+            width:100%; max-width:480px; margin:0 auto;
+          }
+          #webcam-container video {
+            width:100%; height:auto; border-radius:8px; border:1px solid #ccc; object-fit:cover;
+          }
+          #face-guide {
+            position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
+            width:50%; aspect-ratio:1/1; border:3px solid rgba(30,150,255,.7);
+            border-radius:50%; box-shadow:0 0 20px rgba(0,150,255,.3); pointer-events:none;
+          }
+          #start-camera {
+            margin-top:10px; padding:8px 16px; border:none; border-radius:6px;
+            background:#1a5fb4; color:white; cursor:pointer; font-size:15px;
+          }
+          #start-camera:disabled {
+            background:#ccc; cursor:not-allowed;
+          }
+        </style>
+        <div style="position:relative;width:100%;max-width:480px;margin:0 auto;">
+          <video id="my_camera" autoplay playsinline style="display:none;"></video>
+          <div id="face-guide" style="display:none;"></div>
+        </div>
+        <button id="start-camera" type="button">🎥 Start Camera</button>',
+    ],
+  ];
+
+  // Hidden fields for base64 data.
+  foreach (['front','left','right','up','down'] as $a) {
+    $form["webcam_image_data_$a"] = [
+      '#type' => 'hidden',
+      '#attributes' => ['id' => "webcam_image_data_$a"],
+    ];
+  }
+
+  // Preview area.
+$form['result_container'] = [
+  '#type' => 'inline_template',
+  '#template' => '
+    <style>
+      #capture-wrapper {
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+        margin:20px auto;
+        max-width:700px;
+        width:95%;
+        text-align:center;
+      }
+
+      #capture-instructions {
+        font-weight:600;
+        color:#1a5fb4;
+        margin:16px 0;
+        text-align:center;
+        font-size:18px;
+      }
+
+      #result {
+        display:grid;
+        grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
+        gap:16px;
+        justify-items:center;
+        align-items:center;
+        width:100%;
+        margin-top:12px;
+      }
+
+      #result-item {
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+      }
+
+      #result-item span {
+        font-size:14px;
+        font-weight:500;
+        margin-bottom:4px;
+        color:#333;
+      }
+
+      #result-item img {
+        width:110px;
+        height:110px;
+        object-fit:cover;
+        border-radius:8px;
+        border:1px solid #ccc;
+        box-shadow:0 2px 4px rgba(0,0,0,0.1);
+      }
+
+      @media (max-width:600px){
+        #capture-instructions{ font-size:15px; }
+        #result-item img{ width:90px; height:90px; }
+      }
+    </style>
+
+    <div id="capture-wrapper">
+      <div id="capture-instructions">Click "Start Camera" to begin...</div>
+      <div id="result">
+        {% for a in ["Front","Left","Right","Up","Down"] %}
+          {% set lid = a|lower %}
+          <div id="result-item">
+            <span>{{ a }}</span>
+            <img id="preview_{{ lid }}" style="display:none;"/>
+          </div>
+        {% endfor %}
+      </div>
+    </div>',
+];
+
+
+  // Disable submit until JS re-enables it.
+  if (isset($form['actions']['submit'])) {
+    $form['actions']['submit']['#attributes']['disabled'] = 'disabled';
+  }
+}
+
+/**
+ * Implements hook_user_insert().
+ * Saves webcam images to file fields, then uploads the final (moved) files to CompreFace.
+ */
+function webcam_reg_user_insert(User $user) {
+  $username = $user->getAccountName() ?: ('user_' . time());
+  $repo = \Drupal::service('file.repository');
+  $fs = \Drupal::service('file_system');
+  $client = \Drupal::httpClient();
+  $request = \Drupal::requestStack()->getCurrentRequest();
+  $post = $request->request->all();
+
+  // CompreFace API config.
+  $api_key = '41f27da2-c0a7-4ddf-a571-ca0e3300dff0';
+  $api_url = 'http://172.16.218.68:8000/api/v1/recognition/faces';
+
+  $targets = [
+    'front' => 'field_front_face_image',
+    'left'  => 'field_left_face_image',
+    'right' => 'field_right_face_image',
+    'up'    => 'field_up_face_image',
+    'down'  => 'field_down_face_image',
+  ];
+
+  $saved_fids = [];
+
+  foreach ($targets as $angle => $field_name) {
+    $key = "webcam_image_data_$angle";
+    if (empty($post[$key]) || strpos($post[$key], 'data:image') === FALSE) {
+      continue;
+    }
+
+    [, $data] = explode(',', $post[$key]);
+    $binary = base64_decode($data);
+    if (!$binary) continue;
+
+    $filename = "{$username}_{$angle}_face.jpg";
+    $uri = "public://{$filename}";
+
+    try {
+      $file = $repo->writeData($binary, $uri, FileSystemInterface::EXISTS_REPLACE);
+      if ($file && $user->hasField($field_name)) {
+        $user->set($field_name, ['target_id' => $file->id()]);
+        $saved_fids[$angle] = $file->id();
+      }
+    } catch (\Exception $e) {
+      \Drupal::logger('webcam_reg')->error("Save failed for {$angle}: " . $e->getMessage());
+    }
+  }
+
+  try {
+    $user->save();
+  } catch (\Exception $e) {
+    \Drupal::logger('webcam_reg')->error("User save failed: " . $e->getMessage());
+    return;
+  }
+
+  foreach ($saved_fids as $angle => $fid) {
+    $file = File::load($fid);
+    if (!$file) continue;
+
+    $final_uri = $file->getFileUri();
+    $final_path = $fs->realpath($final_uri);
+
+    if (!$final_path || !file_exists($final_path)) continue;
+
+    try {
+      $client->post($api_url, [
+        'headers' => ['x-api-key' => $api_key],
+        'multipart' => [
+          ['name' => 'file', 'contents' => fopen($final_path, 'r'), 'filename' => basename($final_path)],
+          ['name' => 'subject', 'contents' => $username],
+        ],
+        'timeout' => 20,
+      ]);
+    } catch (\Exception $e) {
+      \Drupal::logger('webcam_reg')->error("Upload error for {$angle}: " . $e->getMessage());
+    }
+  }
+
+  \Drupal::messenger()->addStatus("✅ {$username}: images saved and uploaded.");
+}

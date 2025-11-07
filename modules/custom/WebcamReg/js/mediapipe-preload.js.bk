@@ -1,0 +1,14 @@
+// Preload Mediapipe classes into window using a real ES module.
+// This avoids "Unexpected token 'export'" in Drupal classic scripts.
+const preload = document.createElement('script');
+preload.type = 'module';
+preload.textContent = `
+  import {
+    FaceLandmarker,
+    HandLandmarker,
+    FilesetResolver
+  } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.10/vision_bundle.mjs';
+
+  window.MediapipeVision = { FaceLandmarker, HandLandmarker, FilesetResolver };
+`;
+document.head.appendChild(preload);
