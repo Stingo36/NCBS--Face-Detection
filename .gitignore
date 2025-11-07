@@ -51,3 +51,5 @@ Thumbs.db
 
 # 🧠 Ignore local FaceRec CompreFace instance
 FaceRec/CompreFace/
+# 🐍 Ignore Python virtual environments
+FaceRec/face_recognition_system/venv/
